@@ -1,4 +1,4 @@
-ame: CI/CD — Vehook Static Site
+name: CI/CD — Vehook Static Site
 on:
   push:
     branches:
