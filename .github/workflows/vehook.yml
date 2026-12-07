@@ -1,19 +1,19 @@
 name: CI/CD — Vehook Static Site
+
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   pull_request:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
   group: pages
   cancel-in-progress: false
+
 jobs:
   validate:
     name: Validate HTML, CSS & Inline JS
@@ -21,22 +21,54 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
+
       - name: Verify index.html structure and inline JavaScript syntax
         run: |
           node -e '
-            const fs = require("fs");
-            const os = require("os");
-            const path = require("path");
+            const fs = require("fs"), os = require("os"), path = require("path");
             const { execFileSync } = require("child_process");
-            const htmlPath = path.resolve("index.html");
-            if (!fs.existsSync(htmlPath)) {
-              throw new Error("Missing index.html in repository root");
-            }
-            const html = fs.readFileSync(htmlPath, "utf8");
-            if (!html.trim()) {
-              throw new Error("index.html is empty");
-            }
+            const html = fs.readFileSync(path.resolve("index.html"), "utf8");
+            if (!/<!DOCTYPE html>/i.test(html)) throw new Error("Missing <!DOCTYPE html>");
+            const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)];
+            const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+            if (styles.length !== 1 || !styles[0][1].trim()) throw new Error("Expected 1 <style> block");
+            if (scripts.length !== 1 || !scripts[0][1].trim()) throw new Error("Expected 1 <script> block");
+            const tmp = path.join(os.tmpdir(), "vehook-check.js");
+            fs.writeFileSync(tmp, scripts[0][1], "utf8");
+            try { execFileSync(process.execPath, ["--check", tmp], { stdio: "inherit" }); }
+            finally { fs.rmSync(tmp, { force: true }); }
+            console.log("Validation passed.");
+          '
+
+      - name: Build static Pages bundle
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          touch _site/.nojekyll
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: validate
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
