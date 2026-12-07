@@ -1,0 +1,2269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehook — Real-Time Webhook Infrastructure &amp; Event Routing</title>
+  <meta name="description" content="Vehook delivers, transforms, and observes webhooks at edge speed with guaranteed retries, HMAC verification, and live payload replay." />
+  <style>
+    :root {
+      --bg-base: #06070c;
+      --bg-elevated: #0c0e18;
+      --glass-bg: rgba(16, 19, 34, 0.58);
+      --glass-bg-strong: rgba(20, 24, 42, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.09);
+      --glass-border-hover: rgba(139, 92, 246, 0.42);
+      --text-primary: #f4f6fb;
+      --text-secondary: #a1abc4;
+      --text-muted: #6c7693;
+      --accent-indigo: #6366f1;
+      --accent-violet: #8b5cf6;
+      --accent-cyan: #22d3ee;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --gradient-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 52%, #22d3ee 100%);
+      --gradient-soft: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(34, 211, 238, 0.12));
+      --shadow-glow: 0 20px 60px -15px rgba(99, 102, 241, 0.28);
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --nav-height: 74px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient Mesh Background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 80% 50% at 18% -10%, rgba(99, 102, 241, 0.22), transparent 65%),
+        radial-gradient(ellipse 65% 45% at 88% 8%, rgba(34, 211, 238, 0.15), transparent 60%),
+        radial-gradient(ellipse 70% 55% at 50% 95%, rgba(139, 92, 246, 0.14), transparent 65%);
+    }
+
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.026) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.026) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 40%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 40%, transparent 100%);
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 999px;
+      filter: blur(90px);
+      opacity: 0.35;
+      pointer-events: none;
+      z-index: -2;
+      animation: floatOrb 18s ease-in-out infinite alternate;
+    }
+
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      top: 10%;
+      left: -120px;
+      background: #6366f1;
+    }
+
+    .orb-2 {
+      width: 360px;
+      height: 360px;
+      top: 42%;
+      right: -100px;
+      background: #06b6d4;
+      animation-delay: -6s;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(40px, -35px, 0) scale(1.08); }
+    }
+
+    /* Container & Utilities */
+    .container {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    .section {
+      padding: 96px 0;
+      position: relative;
+    }
+
+    .section-header {
+      max-width: 680px;
+      margin: 0 auto 56px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      color: #c4b5fd;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 10px var(--accent-cyan);
+      animation: pulseDot 2s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    h1, h2, h3, h4 {
+      margin: 0;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    h2 {
+      font-size: clamp(2rem, 3.8vw, 2.85rem);
+      font-weight: 750;
+      margin-bottom: 16px;
+    }
+
+    .section-header p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 1.075rem;
+    }
+
+    .text-gradient {
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* Glass Surface */
+    .glass-card {
+      position: relative;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-md);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(
+        380px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(139, 92, 246, 0.14),
+        transparent 60%
+      );
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .glass-card:hover::before {
+      opacity: 1;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.18s ease, box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--gradient-primary);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.38);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 32px rgba(99, 102, 241, 0.52);
+    }
+
+    .btn-glass {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--glass-border);
+      color: var(--text-primary);
+      backdrop-filter: blur(10px);
+    }
+
+    .btn-glass:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.22);
+      transform: translateY(-2px);
+    }
+
+    .btn-sm {
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      border-radius: 9px;
+    }
+
+    /* Header & Navbar */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: var(--nav-height);
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(6, 7, 12, 0.7);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 800;
+      font-size: 1.25rem;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: var(--gradient-primary);
+      box-shadow: 0 0 22px rgba(99, 102, 241, 0.5);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.925rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      transition: color 0.18s ease, background 0.18s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .menu-toggle {
+      display: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--glass-border);
+      color: var(--text-primary);
+      cursor: pointer;
+      place-items: center;
+    }
+
+    .mobile-drawer {
+      display: none;
+      position: fixed;
+      top: var(--nav-height);
+      left: 0;
+      right: 0;
+      background: rgba(9, 11, 19, 0.96);
+      backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--glass-border);
+      padding: 20px;
+      z-index: 49;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mobile-drawer.open {
+      display: flex;
+    }
+
+    .mobile-drawer a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Hero Section */
+    .hero {
+      padding: 76px 0 84px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.5rem, 4.9vw, 4rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      margin-bottom: 20px;
+    }
+
+    .hero-subtitle {
+      font-size: 1.125rem;
+      color: var(--text-secondary);
+      max-width: 540px;
+      margin: 0 0 32px;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 34px;
+    }
+
+    .hero-highlights {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+    }
+
+    .hero-highlight-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-highlight-item svg {
+      color: var(--accent-cyan);
+      flex-shrink: 0;
+    }
+
+    /* Hero Live Pipeline Card */
+    .pipeline-card {
+      padding: 22px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(165deg, rgba(20, 24, 43, 0.85), rgba(10, 12, 22, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .pipeline-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .window-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .window-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .window-dots span:nth-child(1) { background: #fb7185; }
+    .window-dots span:nth-child(2) { background: #fbbf24; }
+    .window-dots span:nth-child(3) { background: #34d399; }
+
+    .pipeline-title {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stream-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 254px;
+    }
+
+    .stream-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.86rem;
+      animation: slideFadeIn 0.3s ease forwards;
+    }
+
+    @keyframes slideFadeIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .status-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    .status-200 {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-retry {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .stream-meta {
+      min-width: 0;
+    }
+
+    .stream-event {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stream-target {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stream-latency {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--accent-cyan);
+    }
+
+    .pipeline-footer {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Compatibility Logo Bar */
+    .ecosystems {
+      padding: 24px 0 36px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .ecosystems-label {
+      text-align: center;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .ecosystems-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 16px 38px;
+    }
+
+    .eco-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.95rem;
+      opacity: 0.78;
+      transition: opacity 0.2s ease, color 0.2s ease;
+    }
+
+    .eco-badge:hover {
+      opacity: 1;
+      color: var(--text-primary);
+    }
+
+    /* Features Bento Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .feature-card {
+      padding: 28px;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--glass-border-hover);
+    }
+
+    .feature-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: var(--gradient-soft);
+      border: 1px solid rgba(139, 92, 246, 0.28);
+      color: #a5b4fc;
+      margin-bottom: 18px;
+    }
+
+    .feature-card h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .feature-card p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 0.9375rem;
+    }
+
+    /* Interactive Sandbox */
+    .sandbox-shell {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 22px;
+      padding: 24px;
+      border-radius: var(--radius-lg);
+    }
+
+    .sandbox-panel {
+      background: rgba(7, 9, 16, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .form-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preset-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .pill-btn.active {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: rgba(139, 92, 246, 0.55);
+      color: #e0e7ff;
+    }
+
+    .input-control, .select-control, .textarea-control {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 10px;
+      padding: 10px 13px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .input-control:focus, .select-control:focus, .textarea-control:focus {
+      border-color: var(--accent-indigo);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+    }
+
+    .select-control option {
+      background: #0d101c;
+      color: var(--text-primary);
+    }
+
+    .textarea-control {
+      min-height: 145px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 0.86rem;
+    }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      display: inline-block;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .switch-slider::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s ease;
+    }
+
+    .switch input:checked + .switch-slider {
+      background: var(--accent-indigo);
+    }
+
+    .switch input:checked + .switch-slider::after {
+      transform: translateX(20px);
+    }
+
+    /* Code & Response Inspector */
+    .inspector-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 12px;
+    }
+
+    .tab-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-primary);
+    }
+
+    .code-box {
+      margin: 0;
+      padding: 16px;
+      border-radius: 11px;
+      background: #05060a;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 230px;
+    }
+
+    .trace-box {
+      padding: 14px 16px;
+      border-radius: 11px;
+      background: rgba(16, 185, 129, 0.05);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      font-size: 0.83rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .trace-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: #34d399;
+    }
+
+    .trace-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .trace-metric {
+      background: rgba(0, 0, 0, 0.28);
+      padding: 8px 10px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .trace-metric span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .trace-metric strong {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--text-primary);
+    }
+
+    /* Metrics Band */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .metric-card {
+      padding: 28px 22px;
+      text-align: center;
+    }
+
+    .metric-value {
+      font-size: clamp(2rem, 3.4vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin-bottom: 6px;
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .metric-label {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      font-weight: 500;
+    }
+
+    /* Pricing */
+    .billing-toggle-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 40px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .save-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      background: rgba(34, 211, 238, 0.15);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--accent-cyan);
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .pricing-card {
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pricing-card.featured {
+      background: linear-gradient(170deg, rgba(99, 102, 241, 0.18), rgba(16, 19, 34, 0.85));
+      border-color: rgba(139, 92, 246, 0.55);
+      box-shadow: 0 22px 60px rgba(99, 102, 241, 0.25);
+    }
+
+    .tier-badge {
+      display: inline-block;
+      margin-bottom: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(139, 92, 246, 0.22);
+      color: #ddd6fe;
+    }
+
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 18px 0 10px;
+    }
+
+    .price-amount {
+      font-size: 2.75rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+
+    .price-period {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .tier-desc {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      margin: 0 0 22px;
+    }
+
+    .tier-features {
+      list-style: none;
+      margin: 0 0 28px;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .tier-features li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tier-features svg {
+      color: var(--accent-emerald);
+      flex-shrink: 0;
+    }
+
+    /* FAQ Accordion */
+    .faq-list {
+      max-width: 820px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .faq-item {
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .faq-trigger {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 20px 24px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1.02rem;
+      font-weight: 600;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      cursor: pointer;
+    }
+
+    .faq-chevron {
+      transition: transform 0.25s ease;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .faq-item.open .faq-chevron {
+      transform: rotate(180deg);
+      color: var(--accent-cyan);
+    }
+
+    .faq-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.28s ease;
+    }
+
+    .faq-answer {
+      padding: 0 24px 22px;
+      color: var(--text-secondary);
+      font-size: 0.95rem;
+      margin: 0;
+    }
+
+    /* CTA Banner & Footer */
+    .cta-banner {
+      padding: 48px 36px;
+      border-radius: var(--radius-lg);
+      text-align: center;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(15, 20, 38, 0.85) 55%, rgba(34, 211, 238, 0.16));
+      border: 1px solid rgba(139, 92, 246, 0.35);
+      box-shadow: var(--shadow-glow);
+    }
+
+    .cta-banner h2 {
+      margin-bottom: 12px;
+    }
+
+    .cta-banner p {
+      color: var(--text-secondary);
+      max-width: 560px;
+      margin: 0 auto 28px;
+    }
+
+    .waitlist-form {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      max-width: 460px;
+      margin: 0 auto;
+    }
+
+    .site-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 46px 0 38px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+    }
+
+    .footer-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .footer-links a:hover {
+      color: var(--text-primary);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(3, 4, 9, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: min(480px, 100%);
+      padding: 28px;
+      border-radius: var(--radius-lg);
+      background: rgba(14, 17, 30, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .modal-close:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .endpoint-result {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .endpoint-result.visible {
+      display: flex;
+    }
+
+    .endpoint-url-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast {
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(16, 20, 36, 0.95);
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(12px);
+      animation: toastIn 0.22s ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 980px) {
+      .hero-grid,
+      .sandbox-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .features-grid,
+      .pricing-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .nav-links,
+      .nav-actions .btn-glass {
+        display: none;
+      }
+
+      .menu-toggle {
+        display: grid;
+      }
+
+      .section {
+        padding: 72px 0;
+      }
+
+      .features-grid,
+      .pricing-grid,
+      .metrics-grid,
+      .trace-metrics {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .pricing-grid,
+      .features-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .waitlist-form {
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="grid-overlay" aria-hidden="true"></div>
+  <div class="orb orb-1" aria-hidden="true"></div>
+  <div class="orb orb-2" aria-hidden="true"></div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="Vehook Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2" />
+            <path d="m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06" />
+            <path d="m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8" />
+          </svg>
+        </span>
+        <span>Vehook</span>
+      </a>
+
+      <nav aria-label="Primary Navigation">
+        <ul class="nav-links">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#sandbox">Sandbox</a></li>
+          <li><a href="#metrics">Scale</a></li>
+          <li><a href="#pricing">Pricing</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="#sandbox" class="btn btn-glass btn-sm">Live Demo</a>
+        <button type="button" class="btn btn-primary btn-sm" data-open-modal="Starter">Get Endpoint</button>
+        <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle Menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobileDrawer" aria-hidden="true">
+    <a href="#features">Features</a>
+    <a href="#sandbox">Live Sandbox</a>
+    <a href="#metrics">Scale</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#faq">FAQ</a>
+    <button type="button" class="btn btn-primary" data-open-modal="Starter">Create Free Endpoint</button>
+  </div>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span>Vehook Engine v2.4 • Edge Event Mesh</span>
+          </div>
+          <h1>
+            Route every webhook with
+            <span class="text-gradient">zero dropped events</span>
+          </h1>
+          <p class="hero-subtitle">
+            Vehook is the modern event gateway for engineering teams. Ingest, verify, transform, and deliver millions of webhooks across 38 global edge regions with sub-15ms median latency.
+          </p>
+          <div class="hero-ctas">
+            <button type="button" class="btn btn-primary" data-open-modal="Pro">
+              Start Building Free
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+            <a href="#sandbox" class="btn btn-glass">Explore Live Sandbox</a>
+          </div>
+          <div class="hero-highlights">
+            <span class="hero-highlight-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6 9 17l-5-5"/></svg>
+              Auto HMAC-SHA256 Signing
+            </span>
+            <span class="hero-highlight-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6 9 17l-5-5"/></svg>
+              Exponential Retries &amp; DLQ
+            </span>
+            <span class="hero-highlight-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6 9 17l-5-5"/></svg>
+              1-Click Event Replay
+            </span>
+          </div>
+        </div>
+
+        <!-- Live Event Stream Visual -->
+        <div class="pipeline-card">
+          <div class="pipeline-top">
+            <div class="window-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="pipeline-title">
+              <span class="eyebrow-dot"></span>
+              <span>live-stream • us-east-1</span>
+            </div>
+            <button type="button" class="btn btn-glass btn-sm" id="heroTriggerBtn">+ Emit Event</button>
+          </div>
+          <div class="stream-list" id="heroStreamList" aria-live="polite"></div>
+          <div class="pipeline-footer">
+            <span id="heroDeliveryStat">Throughput: 1,420 req/s</span>
+            <span style="color: var(--accent-emerald); font-family: var(--font-mono);">99.99% ACK</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ecosystems -->
+    <section class="ecosystems" aria-label="Supported Platforms">
+      <div class="container">
+        <div class="ecosystems-label">Built to ingest &amp; fan out events across your stack</div>
+        <div class="ecosystems-row">
+          <span class="eco-badge">Stripe Billing</span>
+          <span class="eco-badge">GitHub Actions</span>
+          <span class="eco-badge">Shopify Storefront</span>
+          <span class="eco-badge">Discord Bots</span>
+          <span class="eco-badge">Linear Issues</span>
+          <span class="eco-badge">Cloudflare Workers</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">Core Platform</div>
+          <h2>Everything your event pipeline needs out of the box</h2>
+          <p>Stop maintaining brittle retry queues and custom signature middleware. Let Vehook handle ingestion, security, and fan-out.</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="glass-card feature-card">
+            <div class="feature-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>Cryptographic Verification</h3>
+            <p>Every outbound delivery is stamped with timestamped HMAC-SHA256 headers and automatic secret rotation with zero downtime.</p>
+          </article>
+
+          <article class="glass-card feature-card">
+            <div class="feature-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </div>
+            <h3>Smart Exponential Backoff</h3>
+            <p>Transient 5xx errors or timeouts trigger configurable jittered retries up to 72 hours, routing exhausted events to a Dead Letter Queue.</p>
+          </article>
+
+          <article class="glass-card feature-card">
+            <div class="feature-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <h3>Edge Payload Transforms</h3>
+            <p>Filter noisy topics, redact sensitive fields, or reshape JSON payloads directly at the edge before forwarding to downstream services.</p>
+          </article>
+
+          <article class="glass-card feature-card">
+            <div class="feature-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </div>
+            <h3>Rate-Limit Smoothing</h3>
+            <p>Protect legacy backends from traffic spikes by capping concurrency and burst delivery per destination endpoint automatically.</p>
+          </article>
+
+          <article class="glass-card feature-card">
+            <div class="feature-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <h3>Full-Body Trace Inspector</h3>
+            <p>Search 30 days of headers, JSON payloads, TLS timings, and HTTP response bodies in milliseconds with instant batch replay.</p>
+          </article>
+
+          <article class="glass-card feature-card">
+            <div class="feature-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+            </div>
+            <h3>Multi-Destination Fan-Out</h3>
+            <p>Accept a single incoming event and route filtered copies to Slack, internal microservices, and analytics warehouses in parallel.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Sandbox -->
+    <section class="section" id="sandbox">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">Interactive Sandbox</div>
+          <h2>Test signature generation &amp; delivery in real time</h2>
+          <p>Pick an event preset, edit the JSON payload, toggle HMAC signing, and simulate an edge-routed webhook dispatch right in your browser.</p>
+        </div>
+
+        <div class="glass-card sandbox-shell">
+          <!-- Controls -->
+          <div class="sandbox-panel">
+            <div class="form-group">
+              <span class="form-label">Event Topic Preset</span>
+              <div class="preset-pills" id="presetPills">
+                <button type="button" class="pill-btn active" data-preset="payment.succeeded">payment.succeeded</button>
+                <button type="button" class="pill-btn" data-preset="deploy.completed">deploy.completed</button>
+                <button type="button" class="pill-btn" data-preset="user.security_alert">user.security_alert</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="sandboxUrl">Destination Endpoint URL</label>
+              <input id="sandboxUrl" class="input-control" type="url" value="https://api.acme-app.dev/webhooks/vehook" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="sandboxRetry">Retry Strategy</label>
+              <select id="sandboxRetry" class="select-control">
+                <option value="exp-5">Exponential Backoff (5 attempts)</option>
+                <option value="linear-3">Linear Retry (3 attempts)</option>
+                <option value="none">No Retry (Fire &amp; Forget)</option>
+              </select>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div style="font-weight: 600;">Sign with X-Vehook-Signature</div>
+                <div style="font-size: 0.78rem; color: var(--text-muted);">HMAC-SHA256 using rotating workspace secret</div>
+              </div>
+              <label class="switch" aria-label="Toggle HMAC Signature">
+                <input type="checkbox" id="hmacToggle" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="sandboxPayload">
+                <span>JSON Payload</span>
+                <span id="payloadSizeLabel" style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-cyan);"></span>
+              </label>
+              <textarea id="sandboxPayload" class="textarea-control" spellcheck="false"></textarea>
+            </div>
+
+            <button type="button" class="btn btn-primary" id="simulateDispatchBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Simulate Edge Dispatch
+            </button>
+          </div>
+
+          <!-- Inspector -->
+          <div class="sandbox-panel">
+            <div class="inspector-tabs">
+              <div class="tab-group" role="tablist" aria-label="Code language tabs">
+                <button type="button" class="tab-btn active" data-lang="curl" role="tab" aria-selected="true">cURL</button>
+                <button type="button" class="tab-btn" data-lang="node" role="tab" aria-selected="false">Node.js</button>
+                <button type="button" class="tab-btn" data-lang="python" role="tab" aria-selected="false">Python</button>
+              </div>
+              <button type="button" class="btn btn-glass btn-sm" id="copyCodeBtn">Copy Snippet</button>
+            </div>
+
+            <pre class="code-box" id="codeOutput"></pre>
+
+            <div class="form-label" style="margin-top: 4px;">
+              <span>Simulated Delivery Trace</span>
+              <span id="sigPreview" style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-muted);"></span>
+            </div>
+
+            <div class="trace-box" id="traceOutput">
+              <div class="trace-header">
+                <span id="traceStatus">200 OK • Delivered via fra-edge-04</span>
+                <span id="traceId">evt_vh_98a4f2c1</span>
+              </div>
+              <div class="trace-metrics">
+                <div class="trace-metric"><span>DNS + TLS</span><strong id="mTls">4 ms</strong></div>
+                <div class="trace-metric"><span>Sign + Filter</span><strong id="mEdge">2 ms</strong></div>
+                <div class="trace-metric"><span>Upstream</span><strong id="mUp">8 ms</strong></div>
+                <div class="trace-metric"><span>Total</span><strong id="mTotal">14 ms</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Metrics -->
+    <section class="section" id="metrics">
+      <div class="container">
+        <div class="metrics-grid">
+          <div class="glass-card metric-card">
+            <div class="metric-value" data-count="1.8" data-suffix="B+">0</div>
+            <div class="metric-label">Monthly Webhooks Routed</div>
+          </div>
+          <div class="glass-card metric-card">
+            <div class="metric-value" data-count="14" data-prefix="<" data-suffix="ms">0</div>
+            <div class="metric-label">Median Edge Latency</div>
+          </div>
+          <div class="glass-card metric-card">
+            <div class="metric-value" data-count="99.99" data-decimals="2" data-suffix="%">0</div>
+            <div class="metric-label">Verified Delivery SLA</div>
+          </div>
+          <div class="glass-card metric-card">
+            <div class="metric-value" data-count="38" data-suffix=" POPs">0</div>
+            <div class="metric-label">Global Edge Regions</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="section" id="pricing">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">Predictable Pricing</div>
+          <h2>Scale from side project to billions of events</h2>
+          <p>Start free with full observability. Upgrade only when your monthly event volume grows.</p>
+        </div>
+
+        <div class="billing-toggle-wrap">
+          <span id="labelMonthly" style="color: var(--text-primary);">Monthly</span>
+          <label class="switch" aria-label="Toggle annual billing">
+            <input type="checkbox" id="billingToggle" />
+            <span class="switch-slider"></span>
+          </label>
+          <span id="labelAnnual" style="color: var(--text-secondary);">Annual</span>
+          <span class="save-badge">Save 20%</span>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="glass-card pricing-card">
+            <div>
+              <span class="tier-badge">Starter</span>
+              <h3>Developer</h3>
+              <div class="price-row">
+                <span class="price-amount" data-monthly="$0" data-annual="$0">$0</span>
+                <span class="price-period">/ month</span>
+              </div>
+              <p class="tier-desc">Ideal for prototypes, indie apps, and local webhook inspection.</p>
+              <ul class="tier-features">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>50,000 events / month</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>7-day trace retention</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>HMAC-SHA256 verification</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Up to 5 endpoints</li>
+              </ul>
+            </div>
+            <button type="button" class="btn btn-glass" data-open-modal="Starter">Start Free</button>
+          </article>
+
+          <article class="glass-card pricing-card featured">
+            <div>
+              <span class="tier-badge">Most Popular</span>
+              <h3>Pro Scale</h3>
+              <div class="price-row">
+                <span class="price-amount" data-monthly="$39" data-annual="$31">$39</span>
+                <span class="price-period">/ month</span>
+              </div>
+              <p class="tier-desc">For production SaaS teams requiring edge transforms, DLQs, and SLAs.</p>
+              <ul class="tier-features">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>2,500,000 events / month</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>30-day payload replay &amp; DLQ</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Edge JSON transforms &amp; filters</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Unlimited endpoints &amp; fan-out</li>
+              </ul>
+            </div>
+            <button type="button" class="btn btn-primary" data-open-modal="Pro Scale">Launch Pro Workspace</button>
+          </article>
+
+          <article class="glass-card pricing-card">
+            <div>
+              <span class="tier-badge">Custom</span>
+              <h3>Enterprise</h3>
+              <div class="price-row">
+                <span class="price-amount" data-monthly="$199" data-annual="$159">$199</span>
+                <span class="price-period">/ month</span>
+              </div>
+              <p class="tier-desc">Dedicated clusters, static egress IPs, SAML SSO, and custom retention.</p>
+              <ul class="tier-features">
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>25M+ events / month</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Static whitelisted egress IPs</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>SOC2 Type II &amp; HIPAA BAA</li>
+                <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>24/7 dedicated Slack channel</li>
+              </ul>
+            </div>
+            <button type="button" class="btn btn-glass" data-open-modal="Enterprise">Book Architecture Call</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-header">
+          <div class="eyebrow">FAQ</div>
+          <h2>Common questions from engineering teams</h2>
+        </div>
+
+        <div class="faq-list" id="faqList">
+          <div class="glass-card faq-item open">
+            <button type="button" class="faq-trigger" aria-expanded="true">
+              <span>How does Vehook guarantee zero lost webhooks during downstream outages?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-panel">
+              <p class="faq-answer">Every accepted event is durably replicated across three availability zones before Vehook returns a 202 response. If your destination is unreachable, events automatically enter an exponential retry schedule and remain available in your Dead Letter Queue for instant one-click replay.</p>
+            </div>
+          </div>
+
+          <div class="glass-card faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>How do I verify that incoming requests genuinely came from Vehook?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-panel">
+              <p class="faq-answer">Each request includes <code>X-Vehook-Timestamp</code> and <code>X-Vehook-Signature</code> headers computed with HMAC-SHA256 over the timestamp and raw body. You can verify signatures using our zero-dependency SDKs or 6 lines of standard crypto code.</p>
+            </div>
+          </div>
+
+          <div class="glass-card faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Can I forward webhooks to localhost while developing?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-panel">
+              <p class="faq-answer">Yes. Running <code>npx vehook listen --port 3000</code> opens a persistent WebSocket tunnel directly from our edge gateway to your local server, letting you inspect, pause, and replay live production-like payloads locally.</p>
+            </div>
+          </div>
+
+          <div class="glass-card faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false">
+              <span>Does Vehook support PII redaction and data residency?</span>
+              <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-panel">
+              <p class="faq-answer">Yes. You can pin ingestion and storage strictly to EU or US regions and configure edge redaction rules so sensitive fields (such as tokens, emails, or card metadata) are masked before hitting logs.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom CTA -->
+    <section class="section" style="padding-top: 24px;">
+      <div class="container">
+        <div class="cta-banner">
+          <h2>Ready to ship reliable webhooks in 60 seconds?</h2>
+          <p>Drop your work email to receive an instant sandbox API key and interactive CLI quickstart.</p>
+          <form class="waitlist-form" id="waitlistForm">
+            <input type="email" class="input-control" id="waitlistEmail" placeholder="you@company.dev" required aria-label="Work email address" />
+            <button type="submit" class="btn btn-primary">Get API Key</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <strong style="color: var(--text-primary);">Vehook</strong>
+        <span>•</span>
+        <span>&copy; 2026 Vehook Systems Inc.</span>
+      </div>
+      <div class="footer-links">
+        <a href="#features">Features</a>
+        <a href="#sandbox">Sandbox</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">Docs &amp; FAQ</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Provision Workspace Modal -->
+  <div class="modal-backdrop" id="workspaceModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+      <button type="button" class="modal-close" id="closeModalBtn" aria-label="Close modal">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      <div class="eyebrow" style="margin-bottom: 12px;">Instant Provisioning</div>
+      <h3 id="modalTitle" style="font-size: 1.5rem; margin-bottom: 8px;">Create Vehook Endpoint</h3>
+      <p style="color: var(--text-secondary); font-size: 0.92rem; margin: 0 0 18px;">
+        Selected plan: <strong id="selectedPlanLabel" style="color: var(--accent-cyan);">Starter</strong>. Generate a live sandbox ingress URL right away.
+      </p>
+
+      <form id="provisionForm" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="form-group">
+          <label class="form-label" for="workspaceName">Workspace Name</label>
+          <input id="workspaceName" class="input-control" type="text" placeholder="acme-prod" value="acme-webhooks" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="workspaceEmail">Developer Email</label>
+          <input id="workspaceEmail" class="input-control" type="email" placeholder="alex@acme.dev" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Generate Ingress URL</button>
+      </form>
+
+      <div class="endpoint-result" id="endpointResult">
+        <div style="font-size: 0.8rem; font-weight: 600; color: #34d399;">Endpoint ready &amp; listening:</div>
+        <div class="endpoint-url-row">
+          <input type="text" readonly class="input-control" id="generatedUrlInput" />
+          <button type="button" class="btn btn-glass btn-sm" id="copyGeneratedUrlBtn">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ---------- Utilities ---------- */
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message) {
+        const container = $('#toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (_) {}
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        temp.remove();
+        return ok;
+      }
+
+      /* Deterministic fast SHA-256 style digest fallback when crypto.subtle is unavailable over file:// */
+      async function computeHmacHex(secret, message) {
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const enc = new TextEncoder();
+            const key = await crypto.subtle.importKey(
+              'raw',
+              enc.encode(secret),
+              { name: 'HMAC', hash: 'SHA-256' },
+              false,
+              ['sign']
+            );
+            const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+            return Array.from(new Uint8Array(sig))
+              .map((b) => b.toString(16).padStart(2, '0'))
+              .join('');
+          }
+        } catch (_) {}
+
+        let h1 = 0xdeadbeef ^ secret.length;
+        let h2 = 0x41c6ce57 ^ message.length;
+        const combined = secret + ':' + message;
+        for (let i = 0; i < combined.length; i++) {
+          const ch = combined.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        const hex = (n) => (n >>> 0).toString(16).padStart(8, '0');
+        return (hex(h1) + hex(h2) + hex(h1 ^ h2) + hex(h1 + h2)).repeat(2);
+      }
+
+      /* ---------- Glass Card Pointer Spotlight ---------- */
+      $$('.glass-card').forEach((card) => {
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+          card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+        });
+      });
+
+      /* ---------- Mobile Menu & Scroll Spy ---------- */
+      const menuToggle = $('#menuToggle');
+      const mobileDrawer = $('#mobileDrawer');
+
+      menuToggle.addEventListener('click', () => {
+        const isOpen = mobileDrawer.classList.toggle('open');
+        menuToggle.setAttribute('aria-expanded', String(isOpen));
+        mobileDrawer.setAttribute('aria-hidden', String(!isOpen));
+      });
+
+      $$('a', mobileDrawer).forEach((link) => {
+        link.addEventListener('click', () => {
+          mobileDrawer.classList.remove('open');
+          menuToggle.setAttribute('aria-expanded', 'false');
+          mobileDrawer.setAttribute('aria-hidden', 'true');
+        });
+      });
+
+      const navLinks = $$('.nav-links a');
+      const sectionIds = navLinks.map((a) => a.getAttribute('href').slice(1));
+      window.addEventListener('scroll', () => {
+        const pos = window.scrollY + 140;
+        let activeId = '';
+        for (const id of sectionIds) {
+          const el = document.getElementById(id);
+          if (el && el.offsetTop <= pos) activeId = id;
+        }
+        navLinks.forEach((a) => {
+          a.classList.toggle('active', a.getAttribute('href') === `#${activeId}`);
+        });
+      }, { passive: true });
+
+      /* ---------- Hero Live Event Stream ---------- */
+      const heroEvents = [
+        { topic: 'invoice.payment_succeeded', target: 'billing-worker.prod', code: '200 OK', cls: 'status-200', ms: 11 },
+        { topic: 'git.push.main', target: 'ci-runner.eu-west', code: '200 OK', cls: 'status-200', ms: 14 },
+        { topic: 'customer.subscription.updated', target: 'crm-sync.internal', code: 'RETRY #1', cls: 'status-retry', ms: 42 },
+        { topic: 'deployment.ready', target: 'slack-notifier.bot', code: '200 OK', cls: 'status-200', ms: 9 },
+        { topic: 'order.fulfilled', target: 'warehouse-api.us', code: '200 OK', cls: 'status-200', ms: 13 }
+      ];
+
+      const heroStreamList = $('#heroStreamList');
+      let streamIdx = 0;
+
+      function pushHeroEvent(item) {
+        const row = document.createElement('div');
+        row.className = 'stream-item';
+        row.innerHTML = `
+          <span class="status-pill ${escapeHtml(item.cls)}">${escapeHtml(item.code)}</span>
+          <div class="stream-meta">
+            <div class="stream-event">${escapeHtml(item.topic)}</div>
+            <div class="stream-target">&rarr; ${escapeHtml(item.target)}</div>
+          </div>
+          <span class="stream-latency">${item.ms}ms</span>
+        `;
+        heroStreamList.prepend(row);
+        while (heroStreamList.children.length > 4) {
+          heroStreamList.lastElementChild.remove();
+        }
+      }
+
+      for (let i = 0; i < 4; i++) {
+        pushHeroEvent(heroEvents[i]);
+      }
+
+      setInterval(() => {
+        streamIdx = (streamIdx + 1) % heroEvents.length;
+        const base = heroEvents[streamIdx];
+        const jitter = Math.max(7, base.ms + Math.floor(Math.random() * 7) - 3);
+        pushHeroEvent({ ...base, ms: jitter });
+      }, 3400);
+
+      $('#heroTriggerBtn').addEventListener('click', () => {
+        const topics = ['checkout.completed', 'webhook.test_ping', 'user.role_changed', 'build.artifact_published'];
+        const pick = topics[Math.floor(Math.random() * topics.length)];
+        const ms = 8 + Math.floor(Math.random() * 9);
+        pushHeroEvent({ topic: pick, target: 'edge-sandbox.dev', code: '200 OK', cls: 'status-200', ms });
+        $('#heroDeliveryStat').textContent = `Throughput: ${1400 + Math.floor(Math.random() * 90)} req/s`;
+        showToast(`Dispatched ${pick} in ${ms}ms`);
+      });
+
+      /* ---------- Interactive Sandbox ---------- */
+      const presets = {
+        'payment.succeeded': {
+          event: 'payment.succeeded',
+          id: 'evt_pay_01J9X4K2',
+          data: {
+            amount: 4900,
+            currency: 'usd',
+            customer: 'cus_9281ab',
+            plan: 'pro_annual'
+          }
+        },
+        'deploy.completed': {
+          event: 'deploy.completed',
+          id: 'evt_dep_77M2Q9L1',
+          data: {
+            project: 'vehook-core',
+            branch: 'main',
+            region: 'fra-01',
+            duration_ms: 1842
+          }
+        },
+        'user.security_alert': {
+          event: 'user.security_alert',
+          id: 'evt_sec_55P8R3Z0',
+          data: {
+            user_id: 'usr_4021',
+            action: 'new_api_key_created',
+            ip_masked: '198.51.100.***',
+            severity: 'medium'
+          }
+        }
+      };
+
+      const state = {
+        preset: 'payment.succeeded',
+        lang: 'curl',
+        signature: ''
+      };
+
+      const sandboxUrl = $('#sandboxUrl');
+      const sandboxRetry = $('#sandboxRetry');
+      const hmacToggle = $('#hmacToggle');
+      const sandboxPayload = $('#sandboxPayload');
+      const codeOutput = $('#codeOutput');
+      const payloadSizeLabel = $('#payloadSizeLabel');
+      const sigPreview = $('#sigPreview');
+
+      function loadPreset(key) {
+        state.preset = key;
+        sandboxPayload.value = JSON.stringify(presets[key], null, 2);
+        updateSandbox();
+      }
+
+      async function updateSandbox() {
+        const rawBody = sandboxPayload.value;
+        const byteLen = new TextEncoder().encode(rawBody).length;
+        payloadSizeLabel.textContent = `${byteLen} bytes`;
+
+        const url = sandboxUrl.value.trim() || 'https://api.acme-app.dev/webhooks/vehook';
+        const retry = sandboxRetry.value;
+        const signEnabled = hmacToggle.checked;
+        const ts = Math.floor(Date.now() / 1000);
+
+        if (signEnabled) {
+          const hex = await computeHmacHex('whsec_vehook_live_demo', `${ts}.${rawBody}`);
+          state.signature = `v1=${hex.slice(0, 32)}`;
+          sigPreview.textContent = `sig: ${state.signature.slice(0, 20)}...`;
+        } else {
+          state.signature = '';
+          sigPreview.textContent = 'unsigned payload';
+        }
+
+        const safeOneLine = rawBody.replace(/\s+/g, ' ').trim();
+        let snippet = '';
+
+        if (state.lang === 'curl') {
+          snippet = [
+            `curl -X POST "${url}" \\`,
+            `  -H "Content-Type: application/json" \\`,
+            `  -H "X-Vehook-Policy: ${retry}" \\`,
+            signEnabled ? `  -H "X-Vehook-Timestamp: ${ts}" \\\n  -H "X-Vehook-Signature: ${state.signature}" \\` : null,
+            `  -d '${safeOneLine}'`
+          ].filter(Boolean).join('\n');
+        } else if (state.lang === 'node') {
+          snippet = [
+            `await fetch("${url}", {`,
+            `  method: "POST",`,
+            `  headers: {`,
+            `    "Content-Type": "application/json",`,
+            `    "X-Vehook-Policy": "${retry}",`,
+            signEnabled ? `    "X-Vehook-Timestamp": "${ts}",\n    "X-Vehook-Signature": "${state.signature}"` : null,
+            `  },`,
+            `  body: JSON.stringify(${rawBody})`,
+            `});`
+          ].filter(Boolean).join('\n');
+        } else {
+          const pyJson = rawBody.replace(/"(?:\\.|[^"\\])*"|\b(true|false|null)\b/g, (m, kw) => {
+            if (!kw) return m;
+            return kw === 'true' ? 'True' : kw === 'false' ? 'False' : 'None';
+          });
+          snippet = [
+            `import requests`,
+            ``,
+            `requests.post(`,
+            `    "${url}",`,
+            `    headers={`,
+            `        "X-Vehook-Policy": "${retry}",`,
+            signEnabled ? `        "X-Vehook-Timestamp": "${ts}",\n        "X-Vehook-Signature": "${state.signature}",` : null,
+            `    },`,
+            `    json=${pyJson}`,
+            `)`
+          ].filter(Boolean).join('\n');
+        }
+
+        codeOutput.textContent = snippet;
+      }
+
+      $$('#presetPills .pill-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          $$('#presetPills .pill-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          loadPreset(btn.dataset.preset);
+        });
+      });
+
+      $$('.tab-btn').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          $$('.tab-btn').forEach((t) => {
+            t.classList.remove('active');
+            t.setAttribute('aria-selected', 'false');
+          });
+          tab.classList.add('active');
+          tab.setAttribute('aria-selected', 'true');
+          state.lang = tab.dataset.lang;
+          updateSandbox();
+        });
+      });
+
+      [sandboxUrl, sandboxRetry, hmacToggle, sandboxPayload].forEach((el) => {
+        el.addEventListener('input', updateSandbox);
+        el.addEventListener('change', updateSandbox);
+      });
+
+      $('#copyCodeBtn').addEventListener('click', async () => {
+        const ok = await copyText(codeOutput.textContent);
+        showToast(ok ? 'Snippet copied to clipboard' : 'Copy failed — select manually');
+      });
+
+      $('#simulateDispatchBtn').addEventListener('click', async () => {
+        let parsedPayload;
+        try {
+          parsedPayload = JSON.parse(sandboxPayload.value);
+        } catch (_) {
+          showToast('Invalid JSON payload — please fix syntax first');
+          return;
+        }
+        await updateSandbox();
+        const regions = ['iad-edge-02', 'fra-edge-04', 'sin-edge-01', 'lhr-edge-03'];
+        const region = regions[Math.floor(Math.random() * regions.length)];
+        const tls = 3 + Math.floor(Math.random() * 4);
+        const edge = 1 + Math.floor(Math.random() * 3);
+        const up = 6 + Math.floor(Math.random() * 8);
+        const total = tls + edge + up;
+        const randId = Math.random().toString(16).slice(2, 10);
+
+        $('#traceStatus').textContent = `200 OK • Delivered via ${region}`;
+        $('#traceId').textContent = `evt_vh_${randId}`;
+        $('#mTls').textContent = `${tls} ms`;
+        $('#mEdge').textContent = `${edge} ms`;
+        $('#mUp').textContent = `${up} ms`;
+        $('#mTotal').textContent = `${total} ms`;
+
+        pushHeroEvent({
+          topic: (parsedPayload && typeof parsedPayload.event === 'string' && parsedPayload.event) || state.preset,
+          target: (() => {
+            try { return new URL(sandboxUrl.value).hostname; } catch (_) { return 'custom-endpoint'; }
+          })(),
+          code: '200 OK',
+          cls: 'status-200',
+          ms: total
+        });
+
+        showToast(`Simulated 200 OK delivery (${total}ms)`);
+      });
+
+      loadPreset('payment.succeeded');
+
+      /* ---------- Animated Counters on Scroll ---------- */
+      const metricEls = $$('.metric-value');
+      const countObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          const target = parseFloat(el.dataset.count);
+          const decimals = parseInt(el.dataset.decimals || (String(target).includes('.') ? '1' : '0'), 10);
+          const prefix = el.dataset.prefix || '';
+          const suffix = el.dataset.suffix || '';
+          const duration = 900;
+          const start = performance.now();
+
+          function frame(now) {
+            const p = Math.min(1, (now - start) / duration);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const val = (target * eased).toFixed(decimals);
+            el.textContent = `${prefix}${val}${suffix}`;
+            if (p < 1) requestAnimationFrame(frame);
+          }
+
+          requestAnimationFrame(frame);
+          obs.unobserve(el);
+        });
+      }, { threshold: 0.35 });
+
+      metricEls.forEach((el) => countObserver.observe(el));
+
+      /* ---------- Pricing Billing Toggle ---------- */
+      const billingToggle = $('#billingToggle');
+      billingToggle.addEventListener('change', () => {
+        const annual = billingToggle.checked;
+        $('#labelMonthly').style.color = annual ? 'var(--text-secondary)' : 'var(--text-primary)';
+        $('#labelAnnual').style.color = annual ? 'var(--text-primary)' : 'var(--text-secondary)';
+        $$('.price-amount').forEach((el) => {
+          el.textContent = annual ? el.dataset.annual : el.dataset.monthly;
+        });
+      });
+
+      /* ---------- FAQ Accordion ---------- */
+      function syncOpenFaqHeights() {
+        $$('.faq-item.open .faq-panel').forEach((panel) => {
+          panel.style.maxHeight = `${panel.scrollHeight + 12}px`;
+        });
+      }
+
+      syncOpenFaqHeights();
+      window.addEventListener('resize', syncOpenFaqHeights, { passive: true });
+
+      $$('.faq-trigger').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = btn.closest('.faq-item');
+          const panel = $('.faq-panel', item);
+          const isOpen = item.classList.contains('open');
+
+          $$('.faq-item').forEach((other) => {
+            other.classList.remove('open');
+            $('.faq-trigger', other).setAttribute('aria-expanded', 'false');
+            $('.faq-panel', other).style.maxHeight = '0px';
+          });
+
+          if (!isOpen) {
+            item.classList.add('open');
+            btn.setAttribute('aria-expanded', 'true');
+            panel.style.maxHeight = `${panel.scrollHeight + 12}px`;
+          }
+        });
+      });
+
+      /* ---------- Modal & Provisioning ---------- */
+      const modal = $('#workspaceModal');
+      const endpointResult = $('#endpointResult');
+      const generatedUrlInput = $('#generatedUrlInput');
+
+      function openModal(plan) {
+        $('#selectedPlanLabel').textContent = plan || 'Starter';
+        endpointResult.classList.remove('visible');
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+        $('#workspaceEmail').focus();
+      }
+
+      function closeModal() {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+      }
+
+      $$('[data-open-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          mobileDrawer.classList.remove('open');
+          openModal(btn.dataset.openModal);
+        });
+      });
+
+      $('#closeModalBtn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      });
+
+      $('#provisionForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const slug = ($('#workspaceName').value || 'vehook-app')
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-|-$/g, '') || 'vehook-app';
+        const token = Math.random().toString(36).slice(2, 10);
+        generatedUrlInput.value = `https://hooks.vehook.dev/in/${slug}/${token}`;
+        endpointResult.classList.add('visible');
+        showToast('Sandbox ingress endpoint provisioned!');
+      });
+
+      $('#copyGeneratedUrlBtn').addEventListener('click', async () => {
+        const ok = await copyText(generatedUrlInput.value);
+        showToast(ok ? 'Ingress URL copied!' : 'Copy failed');
+      });
+
+      /* ---------- Waitlist Form ---------- */
+      $('#waitlistForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = $('#waitlistEmail').value.trim();
+        if (!email) return;
+        showToast(`API quickstart sent to ${email}`);
+        e.target.reset();
+      });
+    })();
+  </script>
+</body>
+</html>
