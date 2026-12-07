@@ -1,0 +1,42 @@
+ame: CI/CD — Vehook Static Site
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  validate:
+    name: Validate HTML, CSS & Inline JS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify index.html structure and inline JavaScript syntax
+        run: |
+          node -e '
+            const fs = require("fs");
+            const os = require("os");
+            const path = require("path");
+            const { execFileSync } = require("child_process");
+            const htmlPath = path.resolve("index.html");
+            if (!fs.existsSync(htmlPath)) {
+              throw new Error("Missing index.html in repository root");
+            }
+            const html = fs.readFileSync(htmlPath, "utf8");
+            if (!html.trim()) {
+              throw new Error("index.html is empty");
+            }
